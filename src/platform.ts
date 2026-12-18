@@ -17,6 +17,8 @@ import { AwaySwitchAccessory } from './accessories/awaySwitch';
 import { VentilationSwitchAccessory } from './accessories/ventilationSwitch';
 import { AllergenSwitchAccessory } from './accessories/allergenSwitch';
 import { OutdoorTemperatureSensor } from './accessories/outdoorSensor';
+import { RoomSensorAccessory } from './accessories/roomSensor';
+import { BleDevice, BleTracker } from './ble';
 
 /**
  * Represents a connected thermostat
@@ -25,6 +27,7 @@ interface ConnectedThermostat {
   config: ThermostatConfig;
   api: S30API;
   system: LennoxSystem;
+  ble: BleTracker;
   emptyPollCount: number;
   hasResetDuringPolling: boolean;
 }
@@ -138,6 +141,11 @@ export class LennoxS30Platform implements DynamicPlatformPlugin {
         return false;
       }
 
+      // Parse BLE (remote room sensor) data, which lennoxapi ignores.
+      // Attach before subscribing so the initial data dump is captured.
+      const ble = new BleTracker();
+      ble.attach(system);
+
       await s30api.subscribe(system);
 
       // Wait for configuration and zone data (like HA plugin)
@@ -204,6 +212,7 @@ export class LennoxS30Platform implements DynamicPlatformPlugin {
         config: thermostatConfig,
         api: s30api,
         system,
+        ble,
         emptyPollCount: 0,
         hasResetDuringPolling: false,
       });
@@ -265,6 +274,22 @@ export class LennoxS30Platform implements DynamicPlatformPlugin {
 
     if (accessoryConfig.outdoorTemperature && system.outdoorTemperature !== null) {
       this.registerOutdoorTemperatureSensor(systemName, system);
+    }
+
+    if (accessoryConfig.roomSensors) {
+      // Register sensors already known, and any that appear later
+      const registered = new Set<number>();
+      const registerIfReady = (device: BleDevice) => {
+        if (registered.has(device.id) || !device.isReadyRoomSensor) {
+          return;
+        }
+        registered.add(device.id);
+        this.registerRoomSensorAccessory(systemName, device);
+      };
+      for (const device of thermostat.ble.devices.values()) {
+        registerIfReady(device);
+      }
+      thermostat.ble.onDeviceUpdated(registerIfReady);
     }
   }
 
@@ -441,6 +466,26 @@ export class LennoxS30Platform implements DynamicPlatformPlugin {
       this.log.info('Adding new outdoor temp sensor:', displayName);
       accessory = new this.api.platformAccessory(displayName, uuid);
       new OutdoorTemperatureSensor(this, accessory, system);
+      this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+    }
+  }
+
+  /**
+   * Register an S40 remote room sensor (BLE) accessory
+   */
+  private registerRoomSensorAccessory(systemName: string, device: BleDevice): void {
+    const uuid = this.api.hap.uuid.generate(`lennox-room-sensor-${systemName}-${device.serialNumber ?? device.id}`);
+    const displayName = `${systemName} ${device.deviceName}`;
+
+    let accessory = this.accessories.find(acc => acc.UUID === uuid);
+
+    if (accessory) {
+      this.log.info('Restoring room sensor from cache:', displayName);
+      new RoomSensorAccessory(this, accessory, device);
+    } else {
+      this.log.info('Adding new room sensor:', displayName);
+      accessory = new this.api.platformAccessory(displayName, uuid);
+      new RoomSensorAccessory(this, accessory, device);
       this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
     }
   }

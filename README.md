@@ -18,6 +18,7 @@ Homebridge plugin for Lennox S30, S40, E30, and M30 thermostats via local LAN co
 - **Ventilation Switch** (optional): Control ventilation system
 - **Allergen Defender Switch** (optional): Control allergen defender mode
 - **Outdoor Temperature** (optional): Expose outdoor temperature as a separate sensor
+- **Remote Room Sensors** (optional): Temperature, humidity and battery level for each Bluetooth room sensor
 
 ## Installation
 
@@ -56,7 +57,8 @@ npm install -g homebridge-lennox
         "awaySwitch": true,
         "ventilationSwitch": false,
         "allergenSwitch": false,
-        "outdoorTemperature": false
+        "outdoorTemperature": false,
+        "roomSensors": false
       }
     }
   ]
@@ -74,6 +76,7 @@ npm install -g homebridge-lennox
 | `accessories.ventilationSwitch` | Expose ventilation switch (if supported) | false |
 | `accessories.allergenSwitch` | Expose allergen defender switch (if supported) | false |
 | `accessories.outdoorTemperature` | Expose outdoor temperature sensor (if available) | false |
+| `accessories.roomSensors` | Expose remote room sensors (if paired) | false |
 
 ## Finding Your Thermostat IP
 

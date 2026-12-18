@@ -8,6 +8,7 @@ export interface AccessoriesConfig {
   ventilationSwitch?: boolean;
   allergenSwitch?: boolean;
   outdoorTemperature?: boolean;
+  roomSensors?: boolean;
 }
 
 /**
